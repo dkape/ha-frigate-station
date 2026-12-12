@@ -1,0 +1,23 @@
+name: Renovate
+
+# Renovate-Version und Laufzeitparameter: kapeplus.de/shared-pipelines/.gitea/workflows/renovate.yml
+on:
+  schedule:
+    - cron: "0 4 * * *"
+  workflow_dispatch:
+    inputs:
+      logLevel:
+        description: "Log level"
+        required: false
+        default: "info"
+
+jobs:
+  renovate:
+    uses: kapeplus.de/shared-pipelines/.gitea/workflows/renovate.yml@main
+    with:
+      config_file: .gitea/renovate.json5
+      require_config: ignored
+      log_level: ${{ github.event.inputs.logLevel || 'info' }}
+    secrets:
+      gitea_token: ${{ secrets.GITEATOKEN }}
+      github_token: ${{ secrets.GITHUBTOKEN }}

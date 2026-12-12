@@ -1,0 +1,68 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to Frigate",
+        "description": "Configure your Frigate 0.18 instance for Frigate Station.",
+        "data": {
+          "base_url": "Frigate Base URL",
+          "token": "Bearer Token (optional)",
+          "verify_ssl": "Verify SSL certificate",
+          "mqtt_topic_prefix": "MQTT Topic Prefix",
+          "operation_mode": "Operation Mode",
+          "media_token_ttl_seconds": "Media Token TTL (seconds, max 300)",
+          "min_free_disk_percent": "Min. free disk for export protection (%)",
+          "export_retention_days": "Max export retention (days)",
+          "auto_cleanup_exports": "Automatically delete expired exports (hourly)"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Failed to connect to Frigate.",
+      "invalid_auth": "Authentication failed.",
+      "invalid_url": "Invalid Frigate base URL.",
+      "unknown": "Unexpected error."
+    },
+    "abort": {
+      "already_configured": "This Frigate instance is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Frigate Station Options",
+        "description": "In 'ui_bridge' mode no HA entities are created (coexists without duplicates alongside the official Frigate integration). In 'full' mode all 9 entity platforms are enabled; switching back to 'ui_bridge' automatically cleans up Frigate Station entities.",
+        "data": {
+          "operation_mode": "Operation Mode",
+          "media_token_ttl_seconds": "Media Token TTL (seconds, max 300)",
+          "verify_ssl": "Verify SSL certificate",
+          "min_free_disk_percent": "Min. free disk for export protection (%)",
+          "export_retention_days": "Max export retention (days)",
+          "auto_cleanup_exports": "Automatically delete expired exports (hourly)"
+        }
+      }
+    }
+  },
+  "services": {
+    "export_clip": {
+      "name": "Export video clip",
+      "description": "Export a Frigate MP4 clip while enforcing the fail-closed 5% disk protection policy."
+    },
+    "ptz_move": {
+      "name": "PTZ move",
+      "description": "Move or zoom an ONVIF PTZ camera with optional automatic stop."
+    },
+    "ptz_preset": {
+      "name": "PTZ preset",
+      "description": "Move an ONVIF PTZ camera to a saved preset."
+    },
+    "mark_reviewed": {
+      "name": "Mark review items as reviewed",
+      "description": "Mark explicit Frigate review IDs or camera reviews as reviewed or unreviewed."
+    },
+    "cleanup_old_exports": {
+      "name": "Cleanup old exports",
+      "description": "Delete expired Frigate exports older than the configured retention period (default 30 days)."
+    }
+  }
+}

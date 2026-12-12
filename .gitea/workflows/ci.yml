@@ -1,0 +1,166 @@
+name: Frigate Station CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  security:
+    name: Security (Semgrep & Trivy FS)
+    uses: kapeplus.de/shared-pipelines/.gitea/workflows/security-scan.yml@main
+    with:
+      fail_on_gitlink: "true"
+      trivy_skip_dirs: "node_modules custom_components/frigate_station/frontend/node_modules .venv venv"
+
+  python-tests:
+    name: Python Syntax, JSON & Pytest
+    uses: kapeplus.de/shared-pipelines/.gitea/workflows/python-test.yml@main
+    with:
+      python_version: "3.14"
+      with_postgres: false
+      install_command: pip install --no-cache-dir pytest
+      test_command: |
+        python3 -m py_compile custom_components/frigate_station/*.py
+        python3 -c 'import json, pathlib; [json.load(open(p, encoding="utf-8")) for p in ("hacs.json", "custom_components/frigate_station/manifest.json", "custom_components/frigate_station/translations/de.json", "custom_components/frigate_station/translations/en.json")]; m = json.loads(pathlib.Path("custom_components/frigate_station/manifest.json").read_text(encoding="utf-8")); assert m["documentation"].startswith("https://github.com/"), m["documentation"]; assert pathlib.Path("custom_components/frigate_station/frontend/dist/frigate-station-panel.js").is_file()'
+        pytest -v --junitxml=pytest-results.xml tests
+
+  frontend-tests:
+    name: Frontend Typecheck, Vitest, Build & Audit
+    uses: kapeplus.de/shared-pipelines/.gitea/workflows/node-test.yml@main
+    with:
+      node_version: "24"
+      working_directory: "custom_components/frigate_station/frontend"
+      install_command: "npm ci"
+      audit_level: "high"
+      test_command: |
+        npm run typecheck
+        npm test
+        npm run build
+
+  e2e-a11y:
+    name: Playwright E2E & A11y Audit
+    runs-on: ${{ vars.CI_RUNNER_CHECK || 'amd64' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - name: Install dependencies & Chromium
+        working-directory: custom_components/frigate_station/frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Build & Run Playwright E2E/A11y
+        working-directory: custom_components/frigate_station/frontend
+        run: |
+          npm run build
+          npm run test:e2e
+      - name: Upload Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: custom_components/frigate_station/frontend/playwright-report/
+
+  quality-gates:
+    name: Quality Gates (Ruff, Mypy Strict, Bandit, Hassfest/HACS)
+    runs-on: ${{ vars.CI_RUNNER_CHECK || 'amd64' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Python 3.14
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15"
+      - name: Install quality tools
+        run: pip install --no-cache-dir ruff mypy bandit pyyaml
+      - name: Ruff lint
+        run: ruff check custom_components tests
+      - name: Mypy strict typecheck
+        run: mypy --strict --allow-subclassing-any --allow-untyped-decorators custom_components/frigate_station
+      - name: Bandit SAST
+        run: bandit -r custom_components/frigate_station -ll -ii
+      - name: Hassfest & HACS manifest/translations/services validation
+        run: |
+          python3 -c '
+          import json, pathlib, yaml
+          root = pathlib.Path(".")
+          comp = root / "custom_components" / "frigate_station"
+          manifest = json.loads((comp / "manifest.json").read_text(encoding="utf-8"))
+          assert manifest["domain"] == "frigate_station"
+          assert isinstance(manifest["name"], str) and manifest["name"]
+          assert isinstance(manifest["codeowners"], list) and manifest["codeowners"]
+          assert isinstance(manifest["documentation"], str) and manifest["documentation"].startswith("https://")
+          assert isinstance(manifest["issue_tracker"], str) and manifest["issue_tracker"].startswith("https://")
+          assert isinstance(manifest["version"], str) and manifest["version"]
+          assert manifest.get("config_flow") is True
+          assert isinstance(manifest.get("iot_class"), str) and manifest["iot_class"]
+          hacs = json.loads((root / "hacs.json").read_text(encoding="utf-8"))
+          assert isinstance(hacs["name"], str) and hacs["name"]
+          assert isinstance(hacs.get("homeassistant"), str)
+          services = yaml.safe_load((comp / "services.yaml").read_text(encoding="utf-8"))
+          assert isinstance(services, dict) and services
+          for lang in ("en", "de"):
+              tr = json.loads((comp / "translations" / f"{lang}.json").read_text(encoding="utf-8"))
+              assert "config" in tr and "options" in tr, f"Missing config/options in {lang}.json"
+          print("Hassfest & HACS schema validation passed.")
+          '
+
+  github-sync:
+    name: Mirror main to Public GitHub (HACS)
+    needs: [security, python-tests, quality-gates, frontend-tests, e2e-a11y]
+    if: >-
+      always()
+      && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+      && github.ref == 'refs/heads/main'
+      && needs.security.result == 'success'
+      && needs.python-tests.result == 'success'
+      && needs.quality-gates.result == 'success'
+      && needs.frontend-tests.result == 'success'
+      && needs.e2e-a11y.result == 'success'
+    runs-on: ${{ vars.CI_RUNNER_LIGHT || 'arm64' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Push main & tags to GitHub mirror (dkape/ha-frigate-station)
+        env:
+          GH_MIRROR_TOKEN: ${{ secrets.GITHUBTOKEN }}
+        run: |
+          if [ -z "$GH_MIRROR_TOKEN" ]; then
+            echo "::error::GITHUBTOKEN fehlt – GitHub-Mirror-Sync kann nicht ausgeführt werden"
+            exit 1
+          fi
+          ASKPASS_SCRIPT="$(mktemp)"
+          trap 'rm -f "$ASKPASS_SCRIPT"' EXIT
+          chmod 700 "$ASKPASS_SCRIPT"
+          cat <<'EOF' > "$ASKPASS_SCRIPT"
+          #!/bin/sh
+          case "$1" in
+            *Username*) printf '%s\n' "x-access-token" ;;
+            *Password*) printf '%s\n' "$GH_MIRROR_TOKEN" ;;
+          esac
+          EOF
+          SHORT_SHA="$(git rev-parse --short HEAD)"
+          ORPHAN_SHA="$(GIT_AUTHOR_NAME='Gitea Mirror' GIT_AUTHOR_EMAIL='noreply@kapeplus.de' GIT_COMMITTER_NAME='Gitea Mirror' GIT_COMMITTER_EMAIL='noreply@kapeplus.de' git commit-tree 'HEAD^{tree}' -m "chore: mirror main ($SHORT_SHA)")"
+          GIT_ASKPASS="$ASKPASS_SCRIPT" GIT_TERMINAL_PROMPT=0 \
+            git push --force https://github.com/dkape/ha-frigate-station.git "$ORPHAN_SHA:refs/heads/main"
+
+  auto-fix:
+    name: AI Auto-Fix
+    needs: [security, python-tests, quality-gates, frontend-tests, e2e-a11y]
+    if: >-
+      always() && github.event_name == 'pull_request'
+      && (needs.security.result == 'failure' || needs.python-tests.result == 'failure' || needs.quality-gates.result == 'failure' || needs.frontend-tests.result == 'failure' || needs.e2e-a11y.result == 'failure')
+      && !startsWith(github.head_ref || github.ref_name, 'renovate/')
+    uses: kapeplus.de/shared-pipelines/.gitea/workflows/auto-fix.yml@main
+    with:
+      yolo-mode: "false"
+    secrets:
+      gitea_token: ${{ secrets.GITEATOKEN }}
+      router_token: ${{ secrets.OHUB_ROUTER_TOKEN }}

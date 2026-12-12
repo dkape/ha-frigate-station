@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+*.egg-info/
+junit*.xml
+pytest-results.xml
+node_modules/
+custom_components/frigate_station/frontend/node_modules/
+custom_components/frigate_station/frontend/playwright-report/
+custom_components/frigate_station/frontend/test-results/
+.DS_Store
