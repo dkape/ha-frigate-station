@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Frigate Station — Playwright E2E &amp; A11y Harness</title>
+    <style>
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        min-height: 100vh;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      }
+      body[data-theme="dark"] {
+        background: #0b0f14;
+        color: #f0f4f8;
+        --primary-background-color: #0b0f14;
+        --card-background-color: #131922;
+        --secondary-background-color: #18202c;
+        --primary-text-color: #f0f4f8;
+        --secondary-text-color: #b4c0cf;
+        --divider-color: #263244;
+        --primary-color: #60a5fa;
+      }
+      body[data-theme="light"] {
+        background: #ffffff;
+        color: #111827;
+        --primary-background-color: #ffffff;
+        --card-background-color: #f8fafc;
+        --secondary-background-color: #f1f5f9;
+        --primary-text-color: #111827;
+        --secondary-text-color: #374151;
+        --divider-color: #cbd5e1;
+        --primary-color: #1d4ed8;
+      }
+      main {
+        width: 100%;
+        min-height: 100vh;
+      }
+      .cards-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+        gap: 16px;
+        padding: 16px;
+      }
+      .card-slot {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .card-slot h2 {
+        margin: 0;
+        font-size: 1rem;
+      }
+      .sheet-demo {
+        padding: 24px;
+      }
+      .sheet-trigger {
+        min-height: 44px;
+        padding: 10px 18px;
+        font-size: 1rem;
+        border-radius: 8px;
+        border: 1px solid #1d4ed8;
+        background: #1d4ed8;
+        color: #ffffff;
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body data-theme="dark">
+    <main id="app-root" aria-label="Frigate Station Test Harness"></main>
+    <script type="module">
+      import "/dist/frigate-station-panel.js";
+
+      const params = new URLSearchParams(window.location.search);
+      const theme = params.get("theme") === "light" ? "light" : "dark";
+      const view = params.get("view") || "panel";
+      document.body.dataset.theme = theme;
+
+      const nowSec = Math.floor(Date.now() / 1000);
+
+      const MOCK_CONFIG = {
+        version: "0.18.2",
+        operation_mode: "ui_bridge",
+        labels: ["person", "car", "dog"],
+        zones: ["einfahrt", "garten"],
+        go2rtc_streams: ["cam_front", "cam_carport"],
+        cameras: [
+          {
+            name: "cam_front",
+            enabled: true,
+            detect_enabled: true,
+            record_enabled: true,
+            snapshots_enabled: true,
+            audio_enabled: true,
+            review_alerts_enabled: true,
+            zones: ["einfahrt"],
+            objects_track: ["person", "car"],
+            ptz: {
+              pan_tilt: true,
+              zoom: true,
+              autotracking: false,
+              presets: ["Einfahrt", "Hoftor"],
+            },
+            camera_fps: 24.0,
+            detection_fps: 5.0,
+            snapshot_url: "/api/frigate_station/media/snapshot/cam_front/latest.jpg?sig=ok",
+          },
+          {
+            name: "cam_carport",
+            enabled: true,
+            detect_enabled: true,
+            record_enabled: true,
+            snapshots_enabled: true,
+            audio_enabled: false,
+            review_alerts_enabled: true,
+            zones: ["einfahrt"],
+            objects_track: ["person", "car"],
+            ptz: { pan_tilt: false, zoom: false, autotracking: false, presets: [] },
+            camera_fps: 20.0,
+            detection_fps: 4.0,
+            snapshot_url: "/api/frigate_station/media/snapshot/cam_carport/latest.jpg?sig=ok",
+          },
+          {
+            name: "cam_garden",
+            enabled: false,
+            detect_enabled: false,
+            record_enabled: false,
+            snapshots_enabled: false,
+            audio_enabled: false,
+            review_alerts_enabled: false,
+            zones: ["garten"],
+            objects_track: ["person"],
+            ptz: { pan_tilt: false, zoom: false, autotracking: false, presets: [] },
+            camera_fps: 0,
+            detection_fps: 0,
+          },
+        ],
+      };
+
+      const MOCK_STATS = {
+        service_uptime: 93600,
+        version: "0.18.2",
+        detectors: {
+          coral: { inference_speed: 11.4, pid: 412 },
+        },
+        storage: {
+          "/media/frigate/recordings": {
+            total: 307200,
+            used: 63561,
+            free: 243639,
+            mount_type: "ext4",
+          },
+        },
+        cameras: {
+          cam_front: { camera_fps: 24, detection_fps: 5, process_fps: 5 },
+          cam_carport: { camera_fps: 20, detection_fps: 4, process_fps: 4 },
+          cam_garden: { camera_fps: 0, detection_fps: 0, process_fps: 0 },
+        },
+        disk_policy: {
+          min_free_disk_percent: 5.0,
+          export_retention_days: 30,
+          min_free_percent_observed: 79.3,
+          critical_mount: "/media/frigate/recordings",
+          exports_blocked: false,
+        },
+      };
+
+      const MOCK_EVENTS = [
+        {
+          id: "ev-1",
+          camera: "cam_front",
+          label: "person",
+          sub_label: null,
+          score: 0.91,
+          top_score: 0.94,
+          start_time: nowSec - 180,
+          end_time: nowSec - 165,
+          has_clip: true,
+          has_snapshot: true,
+          retain_indefinitely: false,
+          zones: ["einfahrt"],
+          description: "Person an der Einfahrt erkannt",
+          thumbnail_url: "/api/frigate_station/media/event/ev-1/thumbnail.jpg?sig=ok",
+          clip_url: "/api/frigate_station/media/event/ev-1/clip.mp4?sig=ok",
+        },
+        {
+          id: "ev-2",
+          camera: "cam_carport",
+          label: "car",
+          sub_label: null,
+          score: 0.88,
+          top_score: 0.9,
+          start_time: nowSec - 420,
+          end_time: nowSec - 390,
+          has_clip: true,
+          has_snapshot: true,
+          retain_indefinitely: true,
+          zones: ["einfahrt"],
+          description: null,
+          thumbnail_url: "/api/frigate_station/media/event/ev-2/thumbnail.jpg?sig=ok",
+          clip_url: "/api/frigate_station/media/event/ev-2/clip.mp4?sig=ok",
+        },
+      ];
+
+      const MOCK_REVIEWS = [
+        {
+          id: "rev-1",
+          camera: "cam_front",
+          start_time: nowSec - 180,
+          end_time: nowSec - 165,
+          severity: "alert",
+          has_been_reviewed: false,
+          data: { detections: ["ev-1"], objects: ["person"], zones: ["einfahrt"] },
+        },
+      ];
+
+      const MOCK_EXPORTS = [
+        {
+          id: "exp-1",
+          camera: "cam_front",
+          name: "Einfahrt Tor-Check",
+          date: nowSec - 3600,
+          video_path: "/api/frigate_station/media/export/exp-1.mp4?sig=ok",
+          thumb_path: "/api/frigate_station/media/export/exp-1.jpg?sig=ok",
+        },
+      ];
+
+      const subscribers = new Set();
+      window.__FS_WS_CALLS__ = [];
+      window.__FS_PUSH_EVENT__ = (payload) => {
+        for (const cb of subscribers) {
+          cb(payload);
+        }
+      };
+
+      const mockHass = {
+        user: { is_admin: true, name: "Alice" },
+        states: {
+          "camera.cam_front": { state: "streaming", attributes: { friendly_name: "Front Camera" } },
+          "camera.cam_carport": { state: "idle", attributes: { friendly_name: "Carport Camera" } },
+        },
+        connection: {
+          subscribeMessage: async (callback, msg) => {
+            window.__FS_WS_CALLS__.push(msg);
+            subscribers.add(callback);
+            return () => {
+              subscribers.delete(callback);
+            };
+          },
+        },
+        callWS: async (msg) => {
+          window.__FS_WS_CALLS__.push(msg);
+          switch (msg.type) {
+            case "frigate_station/config/get":
+              return MOCK_CONFIG;
+            case "frigate_station/system/stats":
+              return MOCK_STATS;
+            case "frigate_station/events/list":
+              return { events: MOCK_EVENTS, total: MOCK_EVENTS.length };
+            case "frigate_station/reviews/list":
+              return { reviews: MOCK_REVIEWS };
+            case "frigate_station/recordings/segments":
+              return {
+                camera: msg.camera || "cam_front",
+                segments: [
+                  {
+                    id: "seg-1",
+                    start_time: nowSec - 900,
+                    end_time: nowSec - 300,
+                    duration: 600,
+                    motion: 12,
+                    objects: 2,
+                  },
+                ],
+              };
+            case "frigate_station/stream/urls":
+              return {
+                camera: msg.camera,
+                snapshot_url: `/api/frigate_station/media/snapshot/${msg.camera}/latest.jpg?sig=ok`,
+                hls_url: `/api/frigate_station/media/hls/${msg.camera}/index.m3u8?sig=ok`,
+                mse_url: "",
+                webrtc_supported: false,
+              };
+            case "frigate_station/ptz/info":
+              return {
+                camera: msg.camera,
+                features: ["pan", "tilt", "zoom"],
+                presets: ["Einfahrt", "Hoftor"],
+              };
+            case "frigate_station/birdseye":
+              return { layout: [], cameras: ["cam_front", "cam_carport"] };
+            case "frigate_station/exports/list":
+              return { exports: MOCK_EXPORTS, disk_policy: MOCK_STATS.disk_policy };
+            case "frigate_station/search/semantic":
+              return { events: MOCK_EVENTS, total: MOCK_EVENTS.length };
+            default:
+              return { ok: true };
+          }
+        },
+      };
+
+      const root = document.getElementById("app-root");
+
+      if (view === "panel") {
+        const panel = document.createElement("frigate-station-panel");
+        panel.hass = mockHass;
+        root.appendChild(panel);
+      } else if (view === "bottom-sheet") {
+        const wrap = document.createElement("div");
+        wrap.className = "sheet-demo";
+
+        const trigger = document.createElement("button");
+        trigger.id = "open-sheet-btn";
+        trigger.type = "button";
+        trigger.className = "sheet-trigger";
+        trigger.textContent = "Kamera-Details öffnen";
+
+        const sheet = document.createElement("fs-bottom-sheet");
+        sheet.hass = mockHass;
+        sheet.camera = MOCK_CONFIG.cameras[0];
+        sheet.events = MOCK_EVENTS;
+        sheet.open = false;
+
+        trigger.addEventListener("click", () => {
+          sheet.open = true;
+        });
+        sheet.addEventListener("fs-bottom-sheet-close", () => {
+          sheet.open = false;
+          trigger.focus();
+        });
+
+        wrap.append(trigger, sheet);
+        root.appendChild(wrap);
+      } else if (view === "cards") {
+        const grid = document.createElement("div");
+        grid.className = "cards-grid";
+
+        const addSlot = (title, cardTag, cardCfg, editorTag) => {
+          const slot = document.createElement("section");
+          slot.className = "card-slot";
+          const h2 = document.createElement("h2");
+          h2.textContent = title;
+          const card = document.createElement(cardTag);
+          card.setConfig(cardCfg);
+          card.hass = mockHass;
+          const editor = document.createElement(editorTag);
+          editor.setConfig(cardCfg);
+          editor.hass = mockHass;
+          slot.append(h2, card, editor);
+          grid.appendChild(slot);
+        };
+
+        addSlot(
+          "Kamera-Card & Editor",
+          "frigate-station-camera-card",
+          { type: "custom:frigate-station-camera-card", camera: "cam_front", show_ptz: true },
+          "frigate-station-camera-card-editor",
+        );
+        addSlot(
+          "Ereignis-Card & Editor",
+          "frigate-station-events-card",
+          { type: "custom:frigate-station-events-card", camera: "cam_front", limit: 5 },
+          "frigate-station-events-card-editor",
+        );
+        addSlot(
+          "Status-Card & Editor",
+          "frigate-station-status-card",
+          { type: "custom:frigate-station-status-card", show_storage: true },
+          "frigate-station-status-card-editor",
+        );
+
+        root.appendChild(grid);
+      }
+    </script>
+  </body>
+</html>

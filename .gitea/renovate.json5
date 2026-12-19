@@ -1,0 +1,63 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "onboarding": false,
+  "extends": [
+    "config:recommended",
+    ":dependencyDashboard",
+    ":semanticCommits",
+    ":prHourlyLimit2",
+    ":prConcurrentLimit10"
+  ],
+  "labels": ["dependencies", "renovate"],
+  "commitMessagePrefix": "chore(deps):",
+  "timezone": "Europe/Berlin",
+  "schedule": ["at any time"],
+  "dependencyDashboard": true,
+  "dependencyDashboardTitle": "Dependency Dashboard 🚀",
+  "minimumReleaseAge": "1 day",
+  "internalChecksFilter": "strict",
+  "ignoreDeps": ["kapeplus.de/shared-pipelines"],
+  "major": {
+    "automerge": false,
+    "platformAutomerge": false,
+    "labels": ["dependencies", "renovate", "breaking"]
+  },
+  "packageRules": [
+    {
+      "description": "Group Gitea/GitHub Actions minor/patch updates and auto-merge",
+      "matchManagers": ["github-actions"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "Actions dependencies",
+      "automerge": true,
+      "platformAutomerge": true
+    },
+    {
+      "description": "Group npm minor/patch updates and auto-merge",
+      "matchManagers": ["npm"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "Frontend npm non-major dependencies",
+      "automerge": true,
+      "platformAutomerge": true
+    },
+    {
+      "description": "Group Python minor/patch updates and auto-merge",
+      "matchManagers": ["pip_requirements", "pep621"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "Python non-major dependencies",
+      "automerge": true,
+      "platformAutomerge": true
+    },
+    {
+      "description": "Separate major updates for manual review",
+      "matchUpdateTypes": ["major"],
+      "addLabels": ["breaking"],
+      "automerge": false,
+      "platformAutomerge": false
+    }
+  ],
+  "vulnerabilityAlerts": {
+    "labels": ["security"],
+    "addLabels": ["security"]
+  },
+  "osvVulnerabilityAlerts": true
+}
