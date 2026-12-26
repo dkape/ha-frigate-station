@@ -1,0 +1,197 @@
+export_clip:
+  name: Export video clip
+  description: Export a Frigate MP4 clip for a camera and time window (enforces fail-closed 5% disk protection policy).
+  fields:
+    camera:
+      name: Camera
+      description: Frigate camera name.
+      required: true
+      example: cam_front
+      selector:
+        text:
+    start_time:
+      name: Start time
+      description: Start timestamp (UNIX epoch seconds or ISO-8601).
+      selector:
+        text:
+    end_time:
+      name: End time
+      description: End timestamp (UNIX epoch seconds or ISO-8601).
+      selector:
+        text:
+    lookback_seconds:
+      name: Lookback seconds
+      description: Relative lookback window in seconds when start_time/end_time are omitted.
+      default: 60
+      selector:
+        number:
+          min: 1
+          max: 3600
+          unit_of_measurement: s
+    source:
+      name: Source
+      description: Frigate clip source (recordings or preview).
+      default: recordings
+      selector:
+        select:
+          options:
+            - recordings
+            - preview
+    name:
+      name: Export name
+      description: Optional human-readable export label.
+      selector:
+        text:
+    export_case_id:
+      name: Export case ID
+      description: Optional Frigate export case identifier (max 30 chars).
+      selector:
+        text:
+    chapters:
+      name: Chapters
+      description: Chapter generation mode for the exported clip.
+      selector:
+        select:
+          options:
+            - none
+            - recording_segments
+            - review_items
+    entry_id:
+      name: Config entry ID
+      description: Optional Frigate Station config entry ID when multiple instances exist.
+      selector:
+        text:
+
+ptz_move:
+  name: PTZ move
+  description: Move or zoom an ONVIF PTZ camera, optionally stopping automatically after duration_seconds.
+  fields:
+    camera:
+      name: Camera
+      description: Frigate PTZ camera name.
+      required: true
+      example: cam_front
+      selector:
+        text:
+    direction:
+      name: Direction
+      description: Movement, zoom, or stop command.
+      required: true
+      selector:
+        select:
+          options:
+            - up
+            - down
+            - left
+            - right
+            - zoom_in
+            - zoom_out
+            - stop
+    speed:
+      name: Speed
+      description: Relative PTZ speed (0.1 to 1.0).
+      default: 0.5
+      selector:
+        number:
+          min: 0.1
+          max: 1.0
+          step: 0.1
+    duration_seconds:
+      name: Duration
+      description: Optional move duration in seconds before automatically sending STOP (0 = continuous until stop).
+      default: 0.0
+      selector:
+        number:
+          min: 0.0
+          max: 10.0
+          step: 0.5
+          unit_of_measurement: s
+    entry_id:
+      name: Config entry ID
+      selector:
+        text:
+
+ptz_preset:
+  name: PTZ preset
+  description: Move an ONVIF PTZ camera to a configured preset.
+  fields:
+    camera:
+      name: Camera
+      description: Frigate PTZ camera name.
+      required: true
+      example: cam_front
+      selector:
+        text:
+    preset:
+      name: Preset
+      description: Target PTZ preset name.
+      required: true
+      example: aussichtspunkt 1
+      selector:
+        text:
+    entry_id:
+      name: Config entry ID
+      selector:
+        text:
+
+mark_reviewed:
+  name: Mark review items as reviewed
+  description: Mark explicit Frigate review IDs or all unreviewed items for a camera as reviewed/unreviewed.
+  fields:
+    review_ids:
+      name: Review IDs
+      description: List of Frigate review IDs (max 200).
+      example: ["rev-123"]
+      selector:
+        object:
+    camera:
+      name: Camera
+      description: Bulk-mark review items for this camera when review_ids is omitted.
+      example: cam_front
+      selector:
+        text:
+    before_timestamp:
+      name: Before timestamp
+      description: Upper UNIX timestamp bound for camera bulk marking.
+      selector:
+        number:
+          min: 0
+          step: 1
+    reviewed:
+      name: Reviewed
+      description: Target reviewed state.
+      default: true
+      selector:
+        boolean:
+    entry_id:
+      name: Config entry ID
+      selector:
+        text:
+
+cleanup_old_exports:
+  name: Cleanup old exports
+  description: Delete Frigate exports older than the configured retention period (default 30 days).
+  fields:
+    retention_days:
+      name: Retention days
+      description: Override configured export retention days (1-365).
+      selector:
+        number:
+          min: 1
+          max: 365
+          unit_of_measurement: d
+    camera:
+      name: Camera
+      description: Optional camera filter.
+      selector:
+        text:
+    dry_run:
+      name: Dry run
+      description: Preview matching exports without deleting them.
+      default: false
+      selector:
+        boolean:
+    entry_id:
+      name: Config entry ID
+      selector:
+        text:

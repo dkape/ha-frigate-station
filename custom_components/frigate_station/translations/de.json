@@ -1,0 +1,68 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Mit Frigate verbinden",
+        "description": "Konfiguriere deine Frigate-0.18-Instanz für Frigate Station.",
+        "data": {
+          "base_url": "Frigate Basis-URL",
+          "token": "Bearer-Token (optional)",
+          "verify_ssl": "SSL-Zertifikat prüfen",
+          "mqtt_topic_prefix": "MQTT-Topic-Präfix",
+          "operation_mode": "Betriebsmodus",
+          "media_token_ttl_seconds": "Media-Token-Gültigkeit (Sekunden, max. 300)",
+          "min_free_disk_percent": "Min. freier Speicher für Export-Schutz (%)",
+          "export_retention_days": "Maximale Export-Aufbewahrung (Tage)",
+          "auto_cleanup_exports": "Abgelaufene Exporte automatisch löschen (stündlich)"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Verbindung zu Frigate fehlgeschlagen.",
+      "invalid_auth": "Authentifizierung fehlgeschlagen.",
+      "invalid_url": "Ungültige Frigate Basis-URL.",
+      "unknown": "Unerwarteter Fehler."
+    },
+    "abort": {
+      "already_configured": "Diese Frigate-Instanz ist bereits konfiguriert."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Frigate Station Optionen",
+        "description": "Im Modus 'ui_bridge' werden keine HA-Entitäten angelegt (koexistiert duplikatfrei mit der offiziellen Frigate-Integration). Im Modus 'full' werden alle 9 Entity-Plattformen aktiviert; beim Rückwechsel auf 'ui_bridge' werden Frigate-Station-Entitäten automatisch bereinigt.",
+        "data": {
+          "operation_mode": "Betriebsmodus",
+          "media_token_ttl_seconds": "Media-Token-Gültigkeit (Sekunden, max. 300)",
+          "verify_ssl": "SSL-Zertifikat prüfen",
+          "min_free_disk_percent": "Min. freier Speicher für Export-Schutz (%)",
+          "export_retention_days": "Maximale Export-Aufbewahrung (Tage)",
+          "auto_cleanup_exports": "Abgelaufene Exporte automatisch löschen (stündlich)"
+        }
+      }
+    }
+  },
+  "services": {
+    "export_clip": {
+      "name": "Video-Clip exportieren",
+      "description": "Exportiert einen MP4-Clip aus Frigate unter Einhaltung der 5-%-Disk-Protection-Policy."
+    },
+    "ptz_move": {
+      "name": "PTZ bewegen",
+      "description": "Bewegt oder zoomt eine ONVIF-PTZ-Kamera mit optionalem Auto-Stopp."
+    },
+    "ptz_preset": {
+      "name": "PTZ-Preset anfahren",
+      "description": "Fährt ein gespeichertes ONVIF-PTZ-Preset auf einer Kamera an."
+    },
+    "mark_reviewed": {
+      "name": "Reviews als geprüft markieren",
+      "description": "Markiert einzelne Review-IDs oder offene Reviews einer Kamera als geprüft/ungeprüft."
+    },
+    "cleanup_old_exports": {
+      "name": "Alte Exporte bereinigen",
+      "description": "Löscht abgelaufene Frigate-Exporte gemäß der konfigurierten Aufbewahrungsdauer (Standard: 30 Tage)."
+    }
+  }
+}
